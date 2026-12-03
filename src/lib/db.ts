@@ -49,3 +49,17 @@ export function useTestDb(name: string) {
 }
 
 export const TABLES = ['profile', 'sessions', 'attempts', 'qstate', 'cards', 'daylog', 'concepts', 'packs', 'meta'] as const;
+
+/**
+ * Vérifie que le stockage local (IndexedDB) est utilisable. Renvoie null si tout va bien,
+ * sinon un message lisible (navigation privée stricte, stockage bloqué par le navigateur…).
+ */
+export async function probeStorage(target: AppDB = db): Promise<string | null> {
+  if (typeof indexedDB === 'undefined' || !indexedDB) return 'Ce navigateur ne fournit pas de stockage local (IndexedDB).';
+  try {
+    await target.open();
+    return null;
+  } catch (e) {
+    return (e as Error)?.message || 'Ouverture du stockage local impossible.';
+  }
+}

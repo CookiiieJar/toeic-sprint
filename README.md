@@ -1,22 +1,23 @@
 # TOEIC Sprint
 
 Application de révision intensive du **TOEIC Listening & Reading** : gratuite, sans compte, sans API payante, installable sur téléphone (PWA) et utilisable hors ligne.
-Conçue pour une préparation de 17 jours (11 → 28 novembre 2026), de 680 vers 800–850+.
+Chaque personne configure son propre profil (score actuel, objectif, date d'examen, temps quotidien, priorité) : le tableau de bord et le planning s'adaptent. Plusieurs amis peuvent utiliser le même lien, chacun sur son appareil, sans jamais voir les données des autres.
 
 ## Fonctionnalités
 
 | Module | Contenu |
 |---|---|
-| **Accueil** | Compte à rebours, score de référence / objectifs / estimation indicative (clairement distingués), programme du jour coché automatiquement, questions et temps du jour, série, score moyen récent, 3 faiblesses, erreurs à revoir, courbe Listening/Reading |
+| **Profil** | Onboarding au premier lancement (pseudo, score actuel ou « je ne sais pas », objectif, date ou « pas de date », temps par jour, priorité) ; tout est modifiable dans *Réglages* |
+| **Accueil** | Message personnalisé, compte à rebours (si une date est définie), saisie du résultat officiel après l'examen, score déclaré / objectif / écart / estimation indicative (clairement distingués), programme du jour coché automatiquement, questions et temps du jour, série, score moyen récent, 3 faiblesses, erreurs à revoir, courbe Listening/Reading |
 | **Diagnostic** | 50 questions chronométrées couvrant les 7 parties ; analyse par partie et par catégorie, temps moyen vs cible, priorités, planning adapté |
 | **Révision du jour** | 5 / 10 / 20 / 30 / 45 min ; sélection adaptative (erreurs dues, parties et catégories faibles, nouveauté, difficulté, date de dernière révision) |
 | **Session intensive** | 30 à 180 min, Listening / Reading / mixte, parties au choix, difficulté élevée, correction immédiate ou différée, chronomètre, pauses, reprise après interruption, bilan détaillé |
 | **Examens blancs** | 5 examens complets et distincts de 200 questions (structure officielle), Listening ou Reading seul, mini-examens 20/30/50 ; lecture audio unique, grille, questions marquées, Reading 75 min, correction finale |
-| **Mes erreurs** | Cahier d'erreurs à répétition espacée (SM-2 adaptée), statut de maîtrise, « Pourquoi je me suis trompée ? », favoris, questions difficiles |
+| **Mes erreurs** | Cahier d'erreurs à répétition espacée (SM-2 adaptée), statut de maîtrise, « Pourquoi cette erreur ? », favoris, questions difficiles |
 | **Grammaire & vocabulaire** | 13 fiches (explication, exemples, pièges, mini-quiz, maîtrise calculée), flashcards à répétition espacée (vocabulaire pro, faux amis, collocations, règles et mots ajoutés depuis les corrections) |
-| **Planning** | Programme du 11 au 28 novembre en 5 phases, adapté aux faiblesses, aux jours manqués, au diagnostic / examen non faits et à la disponibilité |
+| **Planning** | Généré pour chaque profil : jusqu'au jour J (fondations → examens blancs → consolidation → veille) ou programme hebdomadaire sans date ; adapté au temps disponible, à l'écart score/objectif, aux faiblesses observées et à la priorité déclarée. Recommandation, jamais une promesse de score |
 | **Statistiques** | Uniquement à partir de tes réponses : précision L/R, par partie, erreurs par catégorie, temps moyen, maîtrise, temps cumulé, calendrier, examens, premières vs dernières réponses, potentiel d'amélioration, badges |
-| **Réglages** | Thème clair/sombre, voix et vitesse, rappels (.ics + notifications), export/import JSON, import de packs de questions |
+| **Réglages** | Profil, thème clair/sombre, voix et vitesse, rappels (.ics + notifications), export/import JSON vérifié (aperçu + copie de sécurité automatique), réinitialisation de la progression ou du profil (confirmation écrite), import de packs de questions |
 
 ## Démarrer en local
 
@@ -64,7 +65,17 @@ npm run check      # validation + tests + build
 3. Ouvre l'app une fois en ligne : tout est mis en cache pour l'usage hors ligne.
 4. Audio : installe une voix anglaise hors ligne si besoin (Android : *Paramètres › Synthèse vocale* ; iPhone : *Réglages › Accessibilité › Contenu énoncé › Voix*). L'app indique dans *Réglages › Audio* si tes voix fonctionnent hors ligne.
 
-Pense à exporter régulièrement tes données (*Réglages › Sauvegarde*).
+Pense à exporter régulièrement tes données (*Réglages › Mes données*).
+
+## Partager avec des amis
+
+Envoie simplement le lien du site déployé. Chaque personne :
+
+- configure son profil au premier lancement ;
+- a sa propre progression, stockée **uniquement dans son navigateur** (IndexedDB) : aucun serveur, aucun compte, personne d'autre n'y accède ;
+- garde ses données tant qu'elle n'efface pas les données du site ; elles ne sont **pas synchronisées** entre appareils ou navigateurs (utiliser l'export / import JSON pour changer d'appareil).
+
+Attention : changer l'adresse du site (autre dépôt, autre domaine) fait repartir tout le monde de zéro, car le stockage est lié à l'adresse. Exporter avant tout changement d'URL.
 
 ## Choix techniques
 
@@ -84,7 +95,7 @@ Pense à exporter régulièrement tes données (*Réglages › Sauvegarde*).
 | Diagnostic | 50 | 3 | 8 | 9 | 6 | 10 | 4 | 10 |
 | Entraînement | 398 | 12 | 84 | 42 | 39 | 141 | 32 | 48 |
 
-Chaque examen blanc respecte la structure officielle (P7 : 29 questions sur documents simples + 25 sur documents doubles et triples). Les questions d'un examen blanc restent réservées tant que cet examen n'a pas été passé ; celles du diagnostic rejoignent l'entraînement une fois le diagnostic terminé. Le planning programme les examens à J-13, J-10, J-7, J-5 et J-3.
+Chaque examen blanc respecte la structure officielle (P7 : 29 questions sur documents simples + 25 sur documents doubles et triples). Les questions d'un examen blanc restent réservées tant que cet examen n'a pas été passé ; celles du diagnostic rejoignent l'entraînement une fois le diagnostic terminé. Le planning répartit les examens blancs dans les dernières semaines selon le temps disponible (complet, section seule ou mini-examen).
 
 Répartition par difficulté : 385 de niveau B1+, 718 de niveau B2, 345 de niveau B2+/C1 (cible 800–850+). Le format, les formulations des questions et les types de pièges ont été calés sur les exemples officiels du guide du candidat ETS (TOEIC Listening & Reading Examinee Handbook), sans en reprendre le contenu.
 
@@ -131,7 +142,7 @@ Aucune conversion n'est présentée comme officielle. Le score affiché est d'ab
 ## Tests effectués
 
 - `npm run validate` : banque valide (1 448 questions, 267 groupes, structure exacte des 5 examens).
-- `npm test` : 38 tests unitaires OK (dont : 5 examens complets sans question commune, examen exclu de l'entraînement tant qu'il n'est pas passé) (banque et validateur, répétition espacée, sélection adaptative, mini-examen, estimation, planning adaptatif, sessions et enregistrement, examens, sauvegarde export/import, série, faiblesses).
+- `npm test` : 76 tests (dernier point) — voir docs/HANDOFF.md. Historique : 38 tests unitaires OK (dont : 5 examens complets sans question commune, examen exclu de l'entraînement tant qu'il n'est pas passé) (banque et validateur, répétition espacée, sélection adaptative, mini-examen, estimation, planning adaptatif, sessions et enregistrement, examens, sauvegarde export/import, série, faiblesses).
 - Parcours de bout en bout dans Chromium headless en format mobile (390×844), thèmes clair et sombre : onboarding → révision du jour → corrections → bilan → toutes les pages → reprise de session → mini-examen (Listening verrouillé, grille, rendu de copie). Aucune erreur JavaScript.
 
 ## Limites connues
@@ -143,4 +154,4 @@ Aucune conversion n'est présentée comme officielle. Le score affiché est d'ab
 - **Données** : stockées sur l'appareil uniquement (pas de synchronisation) ; utiliser l'export/import JSON pour changer d'appareil.
 - **Tests sur appareils réels** : non réalisés ici (environnement sans téléphone ni voix de synthèse) ; testé en émulation mobile Chromium.
 
-TOEIC est une marque d'ETS ; ce projet n'est ni affilié ni approuvé par ETS.
+TOEIC est une marque déposée d'ETS. Ce projet est un outil d'entraînement indépendant, ni affilié à ETS ni approuvé par ETS. Les questions, dialogues, documents et illustrations sont originaux ; aucun contenu officiel (question, audio, image) n'est reproduit.

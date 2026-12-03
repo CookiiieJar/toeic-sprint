@@ -3,15 +3,17 @@ import { useLiveQuery } from 'dexie-react-hooks';
 import { useProfile } from '../lib/hooks';
 import { saveProfile } from '../lib/sessions';
 import { speech, type VoiceInfo } from '../lib/audio';
-import { exportData, importData, downloadText, resetAll } from '../lib/backup';
+import { exportData, importData, inspectBackup, localSummary, downloadText, resetAll, resetProgress, type BackupSummary } from '../lib/backup';
+import { examStatus, upcomingExamDate } from '../lib/profile';
+import { DateField, FocusField, MinutesField, ScoreField, SectionScores, TargetField } from '../components/ProfileForms';
 import { buildReminderIcs } from '../lib/ics';
 import { notificationsSupported, requestNotifications, scheduleReminder } from '../lib/notify';
 import { importPack, removePack, getBank } from '../lib/bank';
 import { db } from '../lib/db';
-import { addDays, dayKey } from '../lib/dates';
+import { addDays, dayKey, formatDayFr } from '../lib/dates';
 import { navigate } from '../lib/router';
 import type { Speaker } from '../lib/types';
-import { Button, Card, Chip, Header, Notice, Page, SectionTitle, Toggle } from '../components/ui';
+import { Button, Card, Chip, Header, Notice, Page, SectionTitle, Sheet, Toggle } from '../components/ui';
 
 export function applyTheme(t: 'system' | 'light' | 'dark') {
   const dark = t === 'dark' || (t === 'system' && matchMedia('(prefers-color-scheme: dark)').matches);
@@ -33,6 +35,8 @@ export function Settings() {
   const [packErrors, setPackErrors] = useState<string[]>([]);
   const backupRef = useRef<HTMLInputElement>(null);
   const packRef = useRef<HTMLInputElement>(null);
+  const [pendingImport, setPendingImport] = useState<{ text: string; summary: BackupSummary; local: Awaited<ReturnType<typeof localSummary>> } | null>(null);
+  const [danger, setDanger] = useState<'progress' | 'all' | null>(null);
 
   useEffect(() => { speech.init().then(() => setVoices(speech.info())); }, []);
   if (!profile) return null;
@@ -49,15 +53,39 @@ export function Settings() {
         <SectionTitle>Apparence</SectionTitle>
         <div className="flex gap-2">{(['system', 'light', 'dark'] as const).map((t) => <Chip key={t} active={theme === t} onClick={() => { setTheme(t); applyTheme(t); }}>{{ system: 'Automatique', light: 'Clair', dark: 'Sombre' }[t]}</Chip>)}</div>
 
-        <SectionTitle>Mon profil TOEIC</SectionTitle>
-        <Card className="grid grid-cols-2 gap-3">
-          <label className="text-sm font-medium">Score de référence<input type="number" min={10} max={990} className={input} value={profile.baseScore} onChange={(e) => saveProfile({ baseScore: Number(e.target.value) || 0 })} /></label>
-          <label className="text-sm font-medium">Date de l'examen<input type="date" className={input} value={profile.examDate} onChange={(e) => e.target.value && saveProfile({ examDate: e.target.value })} /></label>
-          <label className="text-sm font-medium">Listening précédent<input type="number" min={5} max={495} className={input} value={profile.listeningPrev ?? ''} placeholder="inconnu" onChange={(e) => saveProfile({ listeningPrev: e.target.value ? Number(e.target.value) : undefined })} /></label>
-          <label className="text-sm font-medium">Reading précédent<input type="number" min={5} max={495} className={input} value={profile.readingPrev ?? ''} placeholder="inconnu" onChange={(e) => saveProfile({ readingPrev: e.target.value ? Number(e.target.value) : undefined })} /></label>
-          <label className="text-sm font-medium">Objectif minimum<input type="number" className={input} value={profile.targetMin} onChange={(e) => saveProfile({ targetMin: Number(e.target.value) || 800 })} /></label>
-          <label className="text-sm font-medium">Objectif idéal<input type="number" className={input} value={profile.targetIdeal} onChange={(e) => saveProfile({ targetIdeal: Number(e.target.value) || 850 })} /></label>
-          <label className="col-span-2 text-sm font-medium">Objectif de questions par jour<input type="number" min={5} max={300} className={input} value={profile.dailyGoalQuestions} onChange={(e) => saveProfile({ dailyGoalQuestions: Number(e.target.value) || 40 })} /></label>
+        <SectionTitle>Mon profil</SectionTitle>
+        <Card className="space-y-5" key={profile.createdAt}>
+          <label className="block text-sm font-medium">Prénom ou pseudo
+            <input className={`${input} mt-1`} maxLength={40} placeholder="facultatif" defaultValue={profile.name ?? ''} onBlur={(e) => saveProfile({ name: e.target.value.trim() || null })} />
+          </label>
+          <div>
+            <ScoreField label="Dernier score TOEIC officiel" value={profile.baseScore} onChange={(v) => saveProfile({ baseScore: v ?? null, ...(v === undefined ? { listeningPrev: null, readingPrev: null } : {}) })} />
+            {profile.baseScore !== undefined && <div className="mt-3"><SectionScores listening={profile.listeningPrev} reading={profile.readingPrev} onChange={(l, r) => saveProfile({ listeningPrev: l ?? null, readingPrev: r ?? null })} /></div>}
+          </div>
+          <div>
+            <p className="m-0 mb-2 font-medium">Score objectif</p>
+            <TargetField value={profile.targetMin} base={profile.baseScore} onChange={(v) => saveProfile({ targetMin: v ?? null })} />
+          </div>
+          <div>
+            <DateField value={upcomingExamDate(profile)} onChange={(v) => saveProfile({ examDate: v ?? null })} />
+            {examStatus(profile).kind === 'past' && <p className="mb-0 mt-2 text-sm text-muted">Ton examen du {formatDayFr(profile.examDate!)} est passé : indique ton résultat depuis l'accueil ou choisis une nouvelle date.</p>}
+          </div>
+          <div>
+            <p className="m-0 mb-2 font-medium">Temps de révision par jour (semaine)</p>
+            <MinutesField value={profile.dailyMinutes} onChange={(v) => saveProfile({ dailyMinutes: v })} />
+            <p className="mb-0 mt-1 text-xs text-muted">Le temps du week-end se règle dans le planning ({profile.weekendMinutes} min actuellement).</p>
+          </div>
+          <div>
+            <p className="m-0 mb-2 font-medium">Priorité</p>
+            <FocusField value={profile.focus} onChange={(v) => saveProfile({ focus: v ?? null })} />
+          </div>
+          <label className="block text-sm font-medium">Objectif de questions par jour<input type="number" min={5} max={300} className={`${input} mt-1`} value={profile.dailyGoalQuestions} onChange={(e) => saveProfile({ dailyGoalQuestions: Number(e.target.value) || 20 })} /></label>
+          {profile.results?.length ? (
+            <div>
+              <p className="m-0 mb-1 font-medium">Mes résultats officiels déclarés</p>
+              <ul className="m-0 list-none space-y-1 p-0 text-sm">{[...profile.results].reverse().map((r) => <li key={r.date}>{formatDayFr(r.date, false)} {r.date.slice(0, 4)} : <b>{r.total}</b>{r.listening !== undefined && r.reading !== undefined ? ` (L ${r.listening} · R ${r.reading})` : ''}</li>)}</ul>
+            </div>
+          ) : null}
         </Card>
 
         <SectionTitle>Audio</SectionTitle>
@@ -102,25 +130,26 @@ export function Settings() {
         <SectionTitle>Rappel quotidien</SectionTitle>
         <Card className="space-y-3">
           <label className="block text-sm font-medium">Heure du rappel<input type="time" className={input} value={profile.reminderTime ?? '19:00'} onChange={(e) => { saveProfile({ reminderTime: e.target.value }); scheduleReminder(e.target.value); }} /></label>
-          <Button block variant="soft" onClick={() => downloadText('toeic-sprint-rappels.ics', buildReminderIcs({ startDay: dayKey(), endDay: addDays(profile.examDate, -1), time: profile.reminderTime ?? '19:00', examDay: profile.examDate }), 'text/calendar')}>Ajouter les rappels à mon agenda (.ics)</Button>
-          <p className="m-0 text-xs text-muted">Méthode la plus fiable : ouvre le fichier téléchargé, ton agenda crée un rappel chaque jour jusqu'à la veille de l'examen.</p>
+          <Button block variant="soft" onClick={() => { const exam = upcomingExamDate(profile); downloadText('toeic-rappels.ics', buildReminderIcs({ startDay: dayKey(), endDay: exam ? addDays(exam, -1) : addDays(dayKey(), 60), time: profile.reminderTime ?? '19:00', examDay: exam }), 'text/calendar'); }}>Ajouter les rappels à mon agenda (.ics)</Button>
+          <p className="m-0 text-xs text-muted">Méthode la plus fiable : ouvre le fichier téléchargé, ton agenda crée un rappel chaque jour {upcomingExamDate(profile) ? "jusqu'à la veille de l'examen" : 'pendant 60 jours'}.</p>
           {notificationsSupported() ? (
             <Button block variant="ghost" onClick={async () => { const p = await requestNotifications(); if (p === 'granted') { scheduleReminder(profile.reminderTime ?? '19:00'); setMsg({ tone: 'ok', text: 'Notifications activées.' }); } else setMsg({ tone: 'bad', text: 'Notifications refusées par le navigateur.' }); }}>Activer aussi les notifications</Button>
           ) : <p className="m-0 text-xs text-muted">Notifications non disponibles ici (sur iPhone, il faut d'abord installer l'app sur l'écran d'accueil).</p>}
           <p className="m-0 text-xs text-muted">Sans serveur, une notification ne peut partir que si l'application est ouverte ou en arrière-plan récent : utilise le fichier .ics pour un rappel garanti.</p>
         </Card>
 
-        <SectionTitle>Sauvegarde</SectionTitle>
+        <SectionTitle>Mes données</SectionTitle>
         <Card className="space-y-2">
-          <p className="m-0 text-sm text-muted">Ta progression est enregistrée automatiquement sur cet appareil. Exporte-la régulièrement (ou pour changer de téléphone).</p>
-          <Button block onClick={async () => downloadText(`toeic-sprint-sauvegarde-${dayKey()}.json`, await exportData())}>Exporter mes données (JSON)</Button>
+          <p className="m-0 text-sm text-muted">Ta progression est enregistrée uniquement sur cet appareil, dans ce navigateur : personne d'autre n'y a accès, et elle n'est pas synchronisée entre appareils. Exporte-la régulièrement (ou pour changer de téléphone).</p>
+          <Button block onClick={async () => downloadText(`toeic-sauvegarde-${dayKey()}.json`, await exportData())}>Exporter mes données (JSON)</Button>
           <Button block variant="soft" onClick={() => backupRef.current?.click()}>Importer une sauvegarde</Button>
           <input ref={backupRef} type="file" accept="application/json,.json" className="hidden" onChange={async (e) => {
             const f = e.target.files?.[0]; e.target.value = '';
             if (!f) return;
-            if (!confirm('Importer remplacera toutes les données actuelles de cet appareil. Continuer ?')) return;
-            const r = await importData(await readFile(f));
-            setMsg({ tone: r.ok ? 'ok' : 'bad', text: r.message });
+            const text = await readFile(f);
+            const r = inspectBackup(text);
+            if (!r.ok) return setMsg({ tone: 'bad', text: r.message });
+            setPendingImport({ text, summary: r.summary, local: await localSummary() });
           }} />
         </Card>
 
@@ -148,14 +177,82 @@ export function Settings() {
         </Card>
 
         <SectionTitle>Zone sensible</SectionTitle>
-        <Button block variant="danger" onClick={async () => { if (confirm('Effacer définitivement toute ta progression sur cet appareil ?') && confirm('Vraiment ? Pense à exporter une sauvegarde avant.')) { await resetAll(); location.hash = '/'; location.reload(); } }}>Réinitialiser toutes les données</Button>
+        <Card className="space-y-2">
+          <Button block variant="danger" onClick={() => setDanger('progress')}>Réinitialiser ma progression</Button>
+          <p className="m-0 text-xs text-muted">Efface réponses, sessions, erreurs, statistiques et progression des flashcards. Garde ton profil, tes réglages et tes flashcards personnelles.</p>
+          <Button block variant="danger" onClick={() => setDanger('all')}>Réinitialiser entièrement mon profil</Button>
+          <p className="m-0 text-xs text-muted">Efface toutes les données de cet appareil et relance la configuration initiale.</p>
+        </Card>
 
         <SectionTitle>À propos</SectionTitle>
         <Card className="space-y-2 text-sm text-muted">
-          <p className="m-0">TOEIC Sprint — application gratuite, sans compte, fonctionnant hors ligne. Questions, dialogues et documents originaux (aucun contenu ETS).</p>
-          <p className="m-0">TOEIC est une marque d'ETS. Cette application n'est ni affiliée ni approuvée par ETS ; ses estimations de score sont indicatives.</p>
+          <p className="m-0">TOEIC Sprint — outil d'entraînement indépendant, gratuit, sans compte, fonctionnant hors ligne. Questions, dialogues, documents et illustrations sont originaux ; aucun contenu officiel n'est reproduit.</p>
+          <p className="m-0">TOEIC est une marque déposée d'ETS. Cette application n'est ni affiliée à ETS, ni approuvée par ETS. Les estimations de score sont indicatives et ne remplacent pas un score officiel.</p>
+          <p className="m-0">Confidentialité : aucune donnée n'est envoyée à un serveur. Tout reste dans le stockage local de ton navigateur.</p>
         </Card>
       </Page>
+
+      <Sheet open={!!pendingImport} onClose={() => setPendingImport(null)} title="Importer cette sauvegarde ?">
+        {pendingImport && <ImportConfirm p={pendingImport} onCancel={() => setPendingImport(null)} onDone={(text) => { setPendingImport(null); setMsg({ tone: 'ok', text }); }} />}
+      </Sheet>
+      <Sheet open={!!danger} onClose={() => setDanger(null)} title={danger === 'all' ? 'Réinitialiser entièrement le profil ?' : 'Réinitialiser la progression ?'}>
+        {danger && <DangerConfirm kind={danger} onCancel={() => setDanger(null)} />}
+      </Sheet>
     </>
+  );
+}
+
+function ImportConfirm({ p, onCancel, onDone }: { p: { text: string; summary: BackupSummary; local: { attempts: number; sessions: number; onboarded: boolean } }; onCancel: () => void; onDone: (msg: string) => void }) {
+  const [ack, setAck] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const hasLocal = p.local.attempts > 0 || p.local.sessions > 0;
+  const s = p.summary;
+  return (
+    <div className="space-y-3 text-sm">
+      <Card className="!p-3">
+        <p className="m-0 font-semibold">Sauvegarde{s.profileName ? ` de ${s.profileName}` : ''}</p>
+        <p className="m-0 text-muted">{s.exportedAt ? `Exportée le ${new Date(s.exportedAt).toLocaleDateString('fr-FR')} · ` : ''}{s.attempts} réponses · {s.sessions} sessions · {s.errors} erreurs suivies</p>
+      </Card>
+      {hasLocal
+        ? <Notice tone="warn">Cet appareil contient déjà {p.local.attempts} réponses et {p.local.sessions} sessions. Elles seront <b>remplacées</b>. Une copie de sécurité de tes données actuelles sera téléchargée juste avant.</Notice>
+        : <Notice>Aucune progression sur cet appareil : rien ne sera perdu.</Notice>}
+      {hasLocal && (
+        <label className="flex items-start gap-2">
+          <input type="checkbox" className="mt-0.5 h-5 w-5" checked={ack} onChange={(e) => setAck(e.target.checked)} />
+          <span>Je comprends que mes données actuelles seront remplacées.</span>
+        </label>
+      )}
+      <Button block disabled={busy || (hasLocal && !ack)} onClick={async () => {
+        setBusy(true);
+        if (hasLocal) downloadText(`toeic-copie-avant-import-${dayKey()}.json`, await exportData());
+        const r = await importData(p.text);
+        setBusy(false);
+        onDone(r.message);
+      }}>Importer</Button>
+      <Button block variant="ghost" onClick={onCancel}>Annuler</Button>
+    </div>
+  );
+}
+
+const CONFIRM_WORD = 'EFFACER';
+
+function DangerConfirm({ kind, onCancel }: { kind: 'progress' | 'all'; onCancel: () => void }) {
+  const [word, setWord] = useState('');
+  const [busy, setBusy] = useState(false);
+  return (
+    <div className="space-y-3 text-sm">
+      <Notice tone="bad">{kind === 'all' ? 'Toutes les données de cet appareil (profil, progression, réglages, packs) seront supprimées définitivement.' : 'Réponses, sessions, erreurs, statistiques et progression des flashcards seront supprimées définitivement. Ton profil et tes réglages sont conservés.'}</Notice>
+      <Button block variant="soft" onClick={async () => downloadText(`toeic-sauvegarde-${dayKey()}.json`, await exportData())}>Exporter d'abord une sauvegarde</Button>
+      <label className="block font-medium">Pour confirmer, écris {CONFIRM_WORD}
+        <input className="mt-1 w-full rounded-xl border border-line bg-surface-2 px-3 py-2.5 text-[15px]" autoCapitalize="characters" value={word} onChange={(e) => setWord(e.target.value)} />
+      </label>
+      <Button block variant="danger" disabled={busy || word.trim().toUpperCase() !== CONFIRM_WORD} onClick={async () => {
+        setBusy(true);
+        if (kind === 'all') await resetAll(); else await resetProgress();
+        location.hash = '/';
+        location.reload();
+      }}>{kind === 'all' ? 'Tout effacer' : 'Effacer ma progression'}</Button>
+      <Button block variant="ghost" onClick={onCancel}>Annuler</Button>
+    </div>
   );
 }

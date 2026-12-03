@@ -6,7 +6,7 @@ import './index.css';
 import { seedCards } from './lib/cards';
 import { loadPacks } from './lib/bank';
 import { speech } from './lib/audio';
-import { getProfile } from './lib/sessions';
+import { getProfile, persistProfileMigration } from './lib/sessions';
 import { scheduleReminder } from './lib/notify';
 
 registerSW({ immediate: true });
@@ -14,7 +14,7 @@ registerSW({ immediate: true });
 async function boot() {
   // Demande un stockage persistant (évite l'effacement automatique par le navigateur)
   try { await navigator.storage?.persist?.(); } catch { /* non supporté */ }
-  await Promise.allSettled([seedCards(), loadPacks(), speech.init()]);
+  await Promise.allSettled([persistProfileMigration(), seedCards(), loadPacks(), speech.init()]);
   const p = await getProfile();
   speech.prefs = p.voicePrefs ?? {};
   speech.singleVoice = !!p.singleVoice;

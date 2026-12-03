@@ -1,67 +1,100 @@
 import { useState } from 'react';
-import { saveProfile } from '../lib/sessions';
+import { db } from '../lib/db';
+import { getProfile } from '../lib/sessions';
+import { profileFromOnboarding, type OnboardingAnswers } from '../lib/profile';
 import { speech } from '../lib/audio';
 import { startDiagnostic } from '../lib/start';
 import { run } from '../lib/hooks';
-import { Button, Chip, Notice } from '../components/ui';
+import { Button, Notice } from '../components/ui';
+import { DateField, FocusField, MinutesField, ScoreField, SectionScores, TargetField, inputCls } from '../components/ProfileForms';
 
+const STEPS = 6;
+
+/** Premier lancement : configuration du profil (tout est facultatif sauf le temps quotidien, prérempli) */
 export function Onboarding() {
   const [step, setStep] = useState(0);
-  const [base, setBase] = useState(680);
-  const [l, setL] = useState('');
-  const [r, setR] = useState('');
-  const [daily, setDaily] = useState(60);
-  const [weekend, setWeekend] = useState(120);
+  const [a, setA] = useState<OnboardingAnswers>({ dailyMinutes: 20 });
+  const [details, setDetails] = useState(false);
   const [heard, setHeard] = useState(false);
-  const input = 'w-full rounded-xl border border-line bg-surface px-3 py-3 text-base';
+  const set = (patch: Partial<OnboardingAnswers>) => setA((x) => ({ ...x, ...patch }));
+  const next = () => setStep((s) => Math.min(STEPS - 1, s + 1));
+
   const finish = async (diag: boolean) => {
-    await saveProfile({ baseScore: base, listeningPrev: l ? Number(l) : undefined, readingPrev: r ? Number(r) : undefined, dailyMinutes: daily, weekendMinutes: weekend, onboarded: true });
+    const p = profileFromOnboarding(a, await getProfile());
+    await db.profile.put(p);
     if (diag) await run(startDiagnostic);
   };
+
   return (
     <div className="safe-top mx-auto flex min-h-dvh max-w-lg flex-col gap-5 p-6 anim-in" key={step}>
-      <div className="flex gap-1.5 pt-2" aria-hidden>{[0, 1, 2, 3].map((i) => <div key={i} className={`h-1.5 flex-1 rounded-full ${i <= step ? 'bg-primary' : 'bg-surface-2'}`} />)}</div>
+      <div className="flex items-center gap-3 pt-2">
+        {step > 0 && <button className="text-sm text-muted underline" onClick={() => setStep(step - 1)}>Retour</button>}
+        <div className="flex flex-1 gap-1.5" aria-label={`Étape ${step + 1} sur ${STEPS}`}>{Array.from({ length: STEPS }, (_, i) => <div key={i} className={`h-1.5 flex-1 rounded-full ${i <= step ? 'bg-primary' : 'bg-surface-2'}`} />)}</div>
+      </div>
+
       {step === 0 && (
         <>
-          <h1 className="text-3xl font-extrabold">Objectif 800+ au TOEIC du 28 novembre</h1>
-          <p className="text-muted">17 jours de préparation intensive : diagnostic, révisions adaptatives, examens blancs, cahier d'erreurs à répétition espacée et planning jour par jour.</p>
+          <h1 className="text-3xl font-extrabold">Prépare ton TOEIC à ton rythme</h1>
+          <p className="text-muted">Diagnostic, révisions adaptatives, examens blancs, cahier d'erreurs à répétition espacée et planning personnalisé.</p>
           <ul className="space-y-2 text-[15px]">
-            <li>✅ 100 % gratuit, sans compte, fonctionne hors ligne</li>
+            <li>✅ Gratuit, sans compte, fonctionne hors ligne</li>
             <li>✅ Questions originales couvrant les 7 parties</li>
             <li>✅ Corrections détaillées en français</li>
-            <li>✅ Statistiques calculées uniquement sur tes réponses</li>
+            <li>🔒 Tes données restent sur cet appareil, dans ce navigateur</li>
           </ul>
-          <Notice>Les scores affichés à l'entraînement ne sont jamais des scores officiels : ce sont des indicateurs de progression.</Notice>
-          <Button size="lg" block className="mt-auto" onClick={() => setStep(1)}>Commencer</Button>
+          <label className="block font-medium">Prénom ou pseudo (facultatif)
+            <input className={`${inputCls} mt-1`} maxLength={40} autoComplete="nickname" placeholder="Pour personnaliser l'accueil" value={a.name ?? ''} onChange={(e) => set({ name: e.target.value })} />
+          </label>
+          <Notice>Outil d'entraînement indépendant, non affilié à ETS. Les scores affichés à l'entraînement ne sont jamais des scores officiels.</Notice>
+          <Button size="lg" block className="mt-auto" onClick={next}>Commencer</Button>
         </>
       )}
+
       {step === 1 && (
         <>
-          <h1 className="text-2xl font-bold">Ton point de départ</h1>
-          <label className="font-medium">Dernier score TOEIC officiel<input type="number" className={input} value={base} onChange={(e) => setBase(Number(e.target.value))} /></label>
-          <p className="-mt-2 text-sm text-muted">Scores par section (facultatif, si tu les connais) :</p>
-          <div className="grid grid-cols-2 gap-3">
-            <label className="font-medium">Listening<input type="number" placeholder="ex. 360" className={input} value={l} onChange={(e) => setL(e.target.value)} /></label>
-            <label className="font-medium">Reading<input type="number" placeholder="ex. 320" className={input} value={r} onChange={(e) => setR(e.target.value)} /></label>
-          </div>
-          <div className="mt-auto grid gap-2"><Button size="lg" block onClick={() => setStep(2)}>Continuer</Button><button className="text-sm text-muted underline" onClick={() => { setL(''); setR(''); setStep(2); }}>Je ne connais pas mes scores par section</button></div>
+          <h1 className="text-2xl font-bold">Ton niveau actuel</h1>
+          <ScoreField value={a.score} onChange={(score) => set({ score })} />
+          {a.score !== undefined && (details
+            ? <SectionScores listening={a.listening} reading={a.reading} onChange={(listening, reading) => set({ listening, reading })} />
+            : <button className="self-start text-sm text-primary underline" onClick={() => setDetails(true)}>Ajouter mes scores Listening / Reading</button>)}
+          <p className="text-sm text-muted">Sans score connu, le diagnostic servira de point de départ (aucun score n'est inventé).</p>
+          <Button size="lg" block className="mt-auto" onClick={next}>Continuer</Button>
         </>
       )}
+
       {step === 2 && (
         <>
-          <h1 className="text-2xl font-bold">Ta disponibilité</h1>
-          <p className="m-0 font-medium">En semaine, par jour</p>
-          <div className="flex flex-wrap gap-2">{[30, 45, 60, 90, 120].map((m) => <Chip key={m} active={daily === m} onClick={() => setDaily(m)}>{m} min</Chip>)}</div>
-          <p className="m-0 font-medium">Le week-end, par jour</p>
-          <div className="flex flex-wrap gap-2">{[60, 90, 120, 180, 240].map((m) => <Chip key={m} active={weekend === m} onClick={() => setWeekend(m)}>{m / 60} h</Chip>)}</div>
-          <p className="text-sm text-muted">Le planning s'adapte à ces durées, et tu pourras les modifier à tout moment.</p>
-          <Button size="lg" block className="mt-auto" onClick={() => setStep(3)}>Continuer</Button>
+          <h1 className="text-2xl font-bold">Ton objectif</h1>
+          <TargetField value={a.target} base={a.score} onChange={(target) => set({ target })} />
+          <Button size="lg" block className="mt-auto" onClick={next}>Continuer</Button>
         </>
       )}
+
       {step === 3 && (
         <>
+          <h1 className="text-2xl font-bold">Ton prochain TOEIC</h1>
+          <DateField value={a.examDate} onChange={(examDate) => set({ examDate })} />
+          <p className="text-sm text-muted">Avec une date, le planning va jusqu'au jour J ; sans date, il propose un programme hebdomadaire.</p>
+          <Button size="lg" block className="mt-auto" onClick={next}>Continuer</Button>
+        </>
+      )}
+
+      {step === 4 && (
+        <>
+          <h1 className="text-2xl font-bold">Ton temps et ta priorité</h1>
+          <p className="m-0 font-medium">Temps de révision par jour</p>
+          <MinutesField value={a.dailyMinutes} onChange={(dailyMinutes) => set({ dailyMinutes })} />
+          <p className="m-0 font-medium">Priorité</p>
+          <FocusField value={a.focus} onChange={(focus) => set({ focus })} />
+          <p className="text-sm text-muted">Tout reste modifiable dans ton profil.</p>
+          <Button size="lg" block className="mt-auto" onClick={next}>Continuer</Button>
+        </>
+      )}
+
+      {step === 5 && (
+        <>
           <h1 className="text-2xl font-bold">Activer le son</h1>
-          <p className="text-muted">Le Listening utilise la synthèse vocale de ton téléphone (gratuite, hors ligne si une voix anglaise est installée). Sur mobile, le son doit être activé par un appui.</p>
+          <p className="text-muted">Le Listening utilise la synthèse vocale de ton appareil (gratuite, hors ligne si une voix anglaise est installée). Sur mobile, le son doit être activé par un appui.</p>
           {speech.supported ? (
             <Button size="lg" variant="soft" onClick={async () => { await speech.init(); speech.unlock('Hello! Audio is working. Good luck with your preparation.'); setHeard(true); }}>🔊 Activer et tester le son</Button>
           ) : <Notice tone="bad">Synthèse vocale indisponible dans ce navigateur. Essaie Chrome (Android) ou Safari (iPhone).</Notice>}

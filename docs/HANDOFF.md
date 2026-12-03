@@ -1,19 +1,36 @@
 # Transmission (handoff)
 
 > À mettre à jour à la fin de chaque session qui modifie le projet.
-> Dernière mise à jour : **19 novembre 2026** (session 4 : questions repliables). Examen visé : 28 novembre 2026 (J-9 à cette date) — vérifier `profile.examDate` et la date du jour avant tout raisonnement de planning.
+> Dernière mise à jour : **3 décembre 2026** (session 5 : application générique multi-utilisateur). Il n'y a plus de date d'examen de référence dans le code : tout vient du profil local de chaque navigateur.
 
 ## 1. Contexte en une minute
 
-PWA React/TypeScript 100 % cliente pour préparer le TOEIC L&R (score de départ 680, objectif 800+). Lire d'abord `CLAUDE.md` (règles impératives : données IndexedDB, identifiants de questions, pas de `git push` sans demande), puis ce fichier, puis `docs/ARCHITECTURE.md`.
+PWA React/TypeScript 100 % cliente pour préparer le TOEIC L&R, partagée par lien : chaque personne configure son propre profil (score, objectif, date, temps, priorité — tout facultatif) et ses données restent dans son navigateur. Lire d'abord `CLAUDE.md` (règles impératives : données IndexedDB, identifiants de questions, pas de `git push` sans demande), puis ce fichier, puis `docs/ARCHITECTURE.md`.
 
 La session 3 répondait à la demande : « analyser le dépôt, concevoir un moteur de révision qui identifie les faiblesses, adapte la difficulté et programme les révisions, l'implémenter et le tester ». Le choix a été d'**ajouter un moteur au-dessus de l'existant** (sélection, SRS, écrans), sans rien reconstruire et sans toucher au schéma de la base.
 
 ## 2. État exact
 
-- Branche `main`. Session 3 committée (`5bfcaea`). **Les modifications de la session 4 ne sont pas committées** (ni poussées).
-- `npm run check` : ✅ banque valide (1 448 questions, 5 examens), ✅ **59 tests**, ✅ build.
-- Schéma Dexie inchangé (`version(1)`) : aucune migration, les données existantes sont réutilisées telles quelles.
+- Branche `main`. Sessions 3 et 4 committées. **Les modifications de la session 5 ne sont pas committées** (ni poussées).
+- `npm run check` : ✅ banque valide (1 448 questions, 5 examens), ✅ **76 tests**, ✅ build.
+- Schéma Dexie inchangé (`version(1)`). Seul le **format du profil** évolue (v1 → v2, migration applicative testée, voir § 3 ter).
+
+## 3 ter. Session 5 (3 décembre 2026) : application générique multi-utilisateur
+
+**Demande** : rendre l'application partageable à des amis, sans valeurs personnelles codées en dur, avec onboarding, profil modifiable, planning adapté et données isolées, sans rien perdre des données existantes.
+
+- **Configuration utilisateur** : `src/lib/profile.ts`. `blankProfile()` = profil vierge (aucun score, objectif, date ni nom). Champs facultatifs : `name`, `baseScore` (+ `listeningPrev`/`readingPrev`), `targetMin`, `examDate`, `focus` ; `results` = historique des résultats officiels déclarés. Validation centralisée (`validScore` 10–990 par pas de 5, `validDate`, `validMinutes` 5–600…). Formulaires partagés : `src/components/ProfileForms.tsx`.
+- **Onboarding** (`Onboarding.tsx`, 6 étapes) : pseudo, score (« Je ne connais pas mon niveau »), objectif (suggestions ou valeur libre, « plus tard »), date (« pas encore de date »), temps quotidien, priorité, son, puis diagnostic ou « Plus tard ». Tout est modifiable dans Réglages › Mon profil.
+- **Accueil** : salutation, compte à rebours selon `examStatus()` (à venir / aujourd'hui / passé → saisie du résultat officiel ou nouvelle date / aucune → révision libre), écart à l'objectif seulement si les deux valeurs existent, état d'accueil sans fausses statistiques avant la première réponse.
+- **Planning** (`plan.ts`, réécrit) : phases fondations → simulation → consolidation → veille → jour J calculées sur l'horizon réel (≤ 120 jours affichés), durées proportionnelles au temps disponible, examens blancs complets seulement avec ≥ 110 min, sinon sections ou mini-examens ; mode « libre » hebdomadaire sans date ; `planOverview()` donne heures disponibles et ambition qualitative, **sans promesse de score**.
+- **Isolation** : une base IndexedDB par origine × navigateur × appareil ; aucun serveur, aucun compte. Deux amis sur le même lien ne voient jamais les données de l'autre ; deux personnes sur le **même** navigateur partagent le même profil.
+- **Migration** : `migrateProfile()` appliquée à la lecture, à l'import et réécrite au démarrage (`persistProfileMigration`, idempotente). Un profil v1 configuré garde toutes ses valeurs ; un profil v1 jamais configuré perd les anciennes valeurs par défaut (680/800/850/28-11). Aucune table vidée, aucun `id` modifié. Pas de `version(2)` Dexie (évite qu'un ancien service worker se heurte à une base plus récente).
+- **Mes données** (Réglages) : export JSON ; import avec aperçu, avertissement si des données locales existent, case à cocher et copie de sécurité automatique ; « Réinitialiser la progression » (garde le profil) et « Tout effacer » (retour à l'onboarding), chacun après saisie de « EFFACER ».
+- **Divers** : écran « stockage indisponible », textes neutres (« J'hésite »), métadonnées/manifest neutres, mention « outil indépendant, non affilié à ETS ».
+- **Vérifié** : 76 tests (dont `tests/profile.test.ts` 12 et `tests/plan.test.ts` 11, scénarios A/B/C de la demande) ; parcours Chromium headless sur le build de production (script temporaire non conservé) : 28 contrôles OK — onboarding, tableau de bord, planning, réponses, redémarrage du navigateur, changement d'objectif, suppression de date, export, import, import invalide refusé, second navigateur vierge, migration d'un profil v1 avec saisie du résultat officiel ; aucune erreur console.
+- **Non vérifié** : vrais téléphones, navigateur réellement privé de stockage (testé seulement en unitaire), données réelles d'amis. Les seuils d'ambition du planning sont des repères internes.
+
+**Partager / déployer** : pousser sur `main` → GitHub Actions publie sur GitHub Pages ; envoyer simplement l'URL du site. Ne jamais changer l'URL (les données de tous seraient « perdues ») ; exporter ses données avant tout déploiement par précaution.
 
 ## 3 bis. Session 4 (19 novembre 2026) : questions repliables
 
@@ -70,13 +87,15 @@ La session 3 répondait à la demande : « analyser le dépôt, concevoir un mot
 1. **Réserve d'entraînement trop petite pour la Part 7** (≈ 48 questions en `practice`, alors que la Part 7 pèse 54 questions/examen et que le moteur la met en avant) : les mêmes textes reviennent vite. Les questions d'un examen blanc rejoignent l'entraînement une fois l'examen passé, ce qui atténue le problème. Ajouter des groupes Part 7 (puis 3/4) reste l'amélioration de contenu la plus rentable — voir `docs/QUESTION_BANK.md` § 4, contenu original uniquement.
 2. **Questions non répondues en examen** : `finishSession` les enregistre comme fausses (attendu pour le score) et crée une carte d'erreur. Le moteur les ignore, mais le cahier d'erreurs peut être gonflé après un Reading non terminé.
 3. **Temps par question** : mesuré avec l'horloge murale (`mark()` dans `SessionPlayer`), donc faussé si le téléphone reste posé ; le moteur plafonne à 5× la cible. En groupe, le temps de lecture du texte est attribué à la première question.
-4. **Planning** (`plan.ts`) : modèle fixe J-17 → J-0, seulement ajusté par les parties faibles ; il ne s'appuie pas encore sur `priorities()`.
+4. **Planning** (`plan.ts`) : adapté au profil depuis la session 5, mais les tâches restent « par partie » (pas encore par compétence via `priorities()`) et les seuils ne sont pas calibrés sur de vrais usages.
+7. Pas de sélecteur de profils : plusieurs personnes sur un même navigateur partagent les mêmes données.
 5. `SessionPlayer.tsx` (~470 lignes) concentre trop de logique ; pas d'ESLint ; table `meta` inutilisée ; bundle unique de 1,36 Mo.
 6. Cartes d'erreur « maîtrisées » : plus jamais reproposées, même la veille de l'examen.
 
 ## 6. Prochaines actions recommandées
 
-1. Demander à l'utilisatrice si elle veut **committer / déployer** la session 4 (elle doit pousser pour que le téléphone reçoive la version ; l'URL ne change pas, donc les données sont conservées — lui conseiller malgré tout un export dans Réglages › Sauvegarde avant).
+1. Demander à la propriétaire du dépôt si elle veut **committer / déployer** la session 5 (l'URL ne change pas, ses données sont migrées sans perte — conseiller malgré tout un export dans Réglages › Mes données avant).
+1 bis. Après déploiement : faire tester l'onboarding par un ami sur Android et sur iPhone (installation PWA, son).
 2. Après quelques jours d'usage, lui demander un export JSON : rejouer `computeMastery` dessus pour vérifier que les priorités sont crédibles et ajuster les constantes.
 3. Contenu : +30 à 50 questions Part 7 (doubles/triples documents), puis Parts 3/4.
 4. « Révision finale » J-2/J-1 : session reprenant toutes les erreurs, y compris maîtrisées, et les règles associées.
@@ -87,14 +106,18 @@ La session 3 répondait à la demande : « analyser le dépôt, concevoir un mot
 
 | Fichier | Rôle |
 |---|---|
+| `src/lib/profile.ts` | **configuration utilisateur** (profil vierge, validation, migration, statut d'examen) |
+| `src/lib/plan.ts` | planning adapté au profil |
+| `src/lib/backup.ts` | export / import vérifié / réinitialisations |
 | `src/lib/mastery.ts` | **moteur de maîtrise** (modèle, priorités, rythme) |
 | `src/lib/selection.ts` | sélection adaptative (utilise le moteur) |
 | `src/lib/srs.ts`, `src/lib/sessions.ts` | SM-2 adapté, `applyResult` (cartes d'erreur, hésitations, horizon d'examen) |
 | `src/lib/start.ts` | lanceurs de session (`startFocus` = session ciblée) |
-| `src/screens/Home.tsx`, `Stats.tsx`, `SessionPlayer.tsx` | affichage des priorités, bouton « Pas sûre » |
+| `src/screens/Home.tsx`, `Stats.tsx`, `SessionPlayer.tsx` | affichage des priorités, bouton « J'hésite » |
 | `src/lib/types.ts`, `src/lib/db.ts` | contrat de données et schéma (ne pas casser) |
 | `src/data/bank/**`, `src/lib/bankCore.ts` | banque et validateur |
 | `tests/mastery.test.ts` | 15 tests du moteur et de la sélection |
+| `tests/profile.test.ts`, `tests/plan.test.ts` | profil, migration, isolation, import ; scénarios de planning |
 
 ## 8. Reprendre rapidement
 
@@ -107,8 +130,8 @@ npm run check
 npm run dev
 ```
 
-Git : `git add -A && git commit -m "…"` ; `git push` **uniquement à la demande de l'utilisatrice**.
+Git : `git add -A && git commit -m "…"` ; `git push` **uniquement sur demande explicite**.
 
 ## 9. Rappel sur les données
 
-La progression est dans **IndexedDB du navigateur de chaque appareil**, pas dans Git. Seul l'export JSON (Réglages › Sauvegarde) la sauvegarde. Changer l'URL de déploiement ou effacer les données du site la fait disparaître. Les champs ajoutés en session 3 (`unsure`, `err.soft`) sont facultatifs : les anciennes sauvegardes restent importables.
+La progression est dans **IndexedDB du navigateur de chaque appareil**, pas dans Git. Chaque personne qui ouvre le lien a sa propre base. Seul l'export JSON (Réglages › Mes données) la sauvegarde. Changer l'URL de déploiement ou effacer les données du site la fait disparaître. Les champs ajoutés en session 3 (`unsure`, `err.soft`) sont facultatifs : les anciennes sauvegardes restent importables. Le profil est versionné (`profileVersion`, v2) : toute évolution passe par `migrateProfile` et un test.

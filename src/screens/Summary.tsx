@@ -42,7 +42,8 @@ export function Summary({ id }: { id: string }) {
   const lr = sum.listening && sum.listening.total ? sum.listening.correct / sum.listening.total : null;
   const rr = sum.reading && sum.reading.total ? sum.reading.correct / sum.reading.total : null;
   const est = fullSections ? estimateFromRates(lr ?? 0, rr ?? 0, 'full-exam') : null;
-  const req = requiredRates(profile?.targetMin ?? 800);
+  const target = profile?.targetMin;
+  const req = target !== undefined ? requiredRates(target) : null;
   const reviewIds = filter === 'wrong' ? sum.wrongIds : s.units.flatMap((u) => u.qids).filter((qid) => bank.questions.has(qid));
 
   return (
@@ -59,7 +60,7 @@ export function Summary({ id }: { id: string }) {
           <div className="min-w-0 flex-1">
             <p className="m-0 text-2xl font-bold tabular-nums">{sum.correct} / {sum.total}</p>
             <p className="m-0 text-sm text-muted">bonnes réponses{isExam && sum.total - sum.answered > 0 ? ` · ${sum.total - sum.answered} sans réponse` : ''}</p>
-            <p className="mt-2 text-sm">{encouragement(rate, sum.total)}</p>
+            <p className="mt-2 text-sm">{encouragement(rate, sum.total, profile?.targetMin)}</p>
           </div>
         </Card>
 
@@ -71,8 +72,8 @@ export function Summary({ id }: { id: string }) {
 
         {(lr !== null || rr !== null) && (
           <div className="mt-3 grid grid-cols-2 gap-2">
-            <Stat label="Listening" value={<Pct v={lr} />} sub={sum.listening ? `${sum.listening.correct}/${sum.listening.total} · repère 800 ≈ ${Math.round(req.listening * 100)} %` : ''} />
-            <Stat label="Reading" value={<Pct v={rr} />} sub={sum.reading ? `${sum.reading.correct}/${sum.reading.total} · repère 800 ≈ ${Math.round(req.reading * 100)} %` : ''} />
+            <Stat label="Listening" value={<Pct v={lr} />} sub={sum.listening ? `${sum.listening.correct}/${sum.listening.total}${req ? ` · repère ${target} ≈ ${Math.round(req.listening * 100)} %` : ''}` : ''} />
+            <Stat label="Reading" value={<Pct v={rr} />} sub={sum.reading ? `${sum.reading.correct}/${sum.reading.total}${req ? ` · repère ${target} ≈ ${Math.round(req.reading * 100)} %` : ''}` : ''} />
           </div>
         )}
 
@@ -220,7 +221,7 @@ function analyze(s: Session) {
   const r = sum.reading && sum.reading.total ? sum.reading.correct / sum.reading.total : 1;
   if (l < r - 0.1) priorities.push('Ta compréhension orale est en retrait : 15 min de Listening chaque jour (Parts 3 et 4 en priorité).');
   if (r < l - 0.1) priorities.push('Le Reading est ton levier principal : grammaire Part 5 + lecture chronométrée Part 7.');
-  if (!priorities.length) priorities.push('Résultats homogènes : travaille la difficulté élevée et la vitesse pour viser 850+.');
+  if (!priorities.length) priorities.push('Résultats homogènes : travaille la difficulté élevée et la vitesse pour aller plus haut.');
   void isListening;
   return { weakCats, concepts, timing, priorities };
 }

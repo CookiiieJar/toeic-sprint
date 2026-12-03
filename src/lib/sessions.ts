@@ -5,27 +5,34 @@ import type { Attempt, ExamPool, Letter, Part, Pool, Profile, QState, Session, S
 import { dayKey } from './dates';
 import { errStatus, examHorizon, gradeAnswer, newSrs, review } from './srs';
 import { isListening } from './labels';
+import { applyPatch, blankProfile, migrateProfile, PROFILE_VERSION, type ProfilePatch } from './profile';
 
-export const DEFAULT_PROFILE: Profile = {
-  id: 'me',
-  baseScore: 680,
-  targetMin: 800,
-  targetIdeal: 850,
-  examDate: '2026-11-28',
-  dailyMinutes: 60,
-  weekendMinutes: 120,
-  dailyGoalQuestions: 40,
-  onboarded: false,
-  rate: 1,
-  createdAt: Date.now(),
-};
+/** Profil d'un nouvel utilisateur : vierge (voir src/lib/profile.ts). Conservé pour compatibilité. */
+export const DEFAULT_PROFILE: Profile = blankProfile(0);
 
+/** Profil courant, toujours au format à jour (migration appliquée à la lecture). */
 export async function getProfile(): Promise<Profile> {
-  return (await db.profile.get('me')) ?? { ...DEFAULT_PROFILE, createdAt: Date.now() };
+  const raw = await db.profile.get('me');
+  return raw ? migrateProfile(raw) : blankProfile();
 }
-export async function saveProfile(patch: Partial<Profile>) {
-  const p = await getProfile();
-  await db.profile.put({ ...p, ...patch, id: 'me' });
+
+/** Met à jour le profil ; `null` efface un champ facultatif (score inconnu, pas de date…). */
+export async function saveProfile(patch: ProfilePatch) {
+  await db.transaction('rw', db.profile, async () => {
+    const raw = await db.profile.get('me');
+    const p = raw ? migrateProfile(raw) : blankProfile();
+    await db.profile.put(applyPatch(p, patch));
+  });
+}
+
+/** Réécrit une fois le profil stocké au format courant (démarrage). Ne crée rien s'il n'existe pas. */
+export async function persistProfileMigration(): Promise<boolean> {
+  return db.transaction('rw', db.profile, async () => {
+    const raw = await db.profile.get('me');
+    if (!raw || raw.profileVersion === PROFILE_VERSION) return false;
+    await db.profile.put(migrateProfile(raw));
+    return true;
+  });
 }
 
 const uid = () => `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;

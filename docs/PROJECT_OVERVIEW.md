@@ -2,7 +2,7 @@
 
 ## Objectif
 
-Application personnelle, gratuite et hors ligne, pour préparer le TOEIC Listening & Reading sur smartphone. Créée pour passer de 680 à 800+ (idéalement 850) en 17 jours de préparation intensive (TOEIC prévu le 28 novembre 2026 ; date historique, modifiable dans Réglages).
+Application gratuite et hors ligne pour préparer le TOEIC Listening & Reading sur smartphone, **partageable par lien** : chaque personne configure son profil (score, objectif, date, temps, priorité) et garde ses données dans son propre navigateur. Créée à l'origine pour un usage personnel (préparation intensive de novembre 2026), rendue générique en décembre 2026 (session 5).
 
 Principes : aucune API payante, aucun compte, aucun backend ; données sur l'appareil ; contenu original ; statistiques calculées uniquement sur les réponses réelles ; aucune estimation de score présentée comme officielle.
 
@@ -10,21 +10,21 @@ Principes : aucune API payante, aucun compte, aucun backend ; données sur l'app
 
 | Domaine | Détail |
 |---|---|
-| Onboarding | score de référence, scores L/R facultatifs, disponibilité semaine / week-end, test du son, lancement du diagnostic |
-| Accueil | compte à rebours, série, reprise de session, objectif (référence / 800 / 850 / estimation hachurée indicative), stats du jour, erreurs dues, programme du jour cliquable, 3 faiblesses, courbe L/R |
+| Onboarding | pseudo, score actuel ou « je ne connais pas mon niveau », objectif (suggestions non limitatives ou « plus tard »), date ou « pas de date », temps quotidien (10 min → 1 h ou personnalisé), priorité L/R, test du son, diagnostic |
+| Accueil | bienvenue personnalisée, compte à rebours si date à venir, résultat officiel à saisir si l'examen est passé, série, reprise de session, objectif (score déclaré / objectif / écart / estimation hachurée indicative), état initial sans statistiques si aucune session, stats du jour, erreurs dues, programme du jour cliquable, 3 faiblesses, courbe L/R |
 | Diagnostic | 50 questions sur les 7 parties, chronométré, analyse par partie, catégorie et temps, priorités |
 | Révision du jour | 5 / 10 / 20 / 30 / 45 min, sélection adaptative |
 | Session intensive | 30–180 min, L / R / mixte, parties au choix, difficulté élevée, correction immédiate ou finale, chronomètre, pauses, reprise |
 | Par partie | sessions de 15 min sur une partie |
 | Examens blancs | 5 examens distincts de 200 questions (complet, Listening seul, Reading seul), mini-examens 20/30/50, grille, drapeaux, historique, courbe |
 | Correction | réponse, explication FR, citation du support, pièges, règle, ajout de la règle en flashcard, vocabulaire, favori |
-| Cahier d'erreurs | filtres (dues, en cours, maîtrisées, favoris, partie), SM-2, « Pourquoi je me suis trompée ? » (causes), maîtrise manuelle |
+| Cahier d'erreurs | filtres (dues, en cours, maîtrisées, favoris, partie), SM-2, « Pourquoi cette erreur ? » (causes), maîtrise manuelle |
 | Grammaire | 13 fiches (explication, exemples, pièges, mini-quiz, maîtrise calculée), entraînement ciblé |
 | Flashcards | vocabulaire pro, faux amis, collocations, règles et mots ajoutés, SM-2, création de cartes |
-| Planning | J-17 → J-0 en 5 phases, adapté aux faiblesses, au diagnostic et aux examens restants, aux jours manqués et à la disponibilité ; tâches cochées automatiquement |
+| Planning | généré par profil (`src/lib/plan.ts`) : de aujourd'hui au jour J en phases proportionnelles à l'horizon, ou hebdomadaire sans date ; examens blancs complets / par section / mini selon le temps ; synthèse honnête de l'écart score-objectif ; tâches cochées automatiquement |
 | Statistiques | précision L/R et par partie, erreurs par catégorie, temps par question, maîtrise, temps cumulé, calendrier, examens, premières vs dernières réponses, potentiel d'amélioration, badges |
 | Jour J | checklist et conseils de gestion du temps |
-| Réglages | thème, profil, voix (test, voix par locuteur, une seule voix, vitesse), rappels (.ics + notifications), export/import JSON, import de packs de questions, réinitialisation |
+| Réglages | profil complet (pseudo, scores, objectif, date, temps, priorité, résultats officiels), thème, voix (test, voix par locuteur, une seule voix, vitesse), rappels (.ics + notifications), export/import JSON, import de packs de questions, réinitialisation |
 | PWA | installable, hors ligne après premier chargement, mise à jour automatique |
 
 ## Fonctionnalités manquantes ou partielles

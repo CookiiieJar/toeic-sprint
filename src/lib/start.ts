@@ -86,11 +86,18 @@ export async function startExam(kind: 'full' | 'listening' | 'reading', pool: Ex
   go(s.id);
 }
 
-/** Prochain examen blanc jamais commencé (sinon le dernier) */
-export async function nextExamPool(): Promise<ExamPool> {
+/**
+ * Prochain examen blanc à utiliser. `kind` = section visée : un examen dont seule l'autre section
+ * a été passée reste disponible pour celle-ci (sinon le dernier).
+ */
+export async function nextExamPool(kind: 'full' | 'listening' | 'reading' = 'full'): Promise<ExamPool> {
   const all = examPools(getBank());
-  const used = new Set((await db.sessions.filter((s) => s.type === 'exam' && s.examKind !== 'mini' && s.status !== 'abandoned').toArray()).map((s) => (s.meta?.bank as string) ?? 'exam1'));
-  return all.find((p) => !used.has(p)) ?? all[all.length - 1];
+  const used = (await db.sessions.filter((s) => s.type === 'exam' && s.examKind !== 'mini' && s.status !== 'abandoned').toArray()).map((s) => ({ pool: (s.meta?.bank as string) ?? 'exam1', kind: s.examKind }));
+  const untouched = all.filter((p) => !used.some((u) => u.pool === p));
+  if (kind === 'full') return untouched[0] ?? all[all.length - 1];
+  // section : d'abord compléter un examen dont seule l'autre section a été faite
+  const half = all.find((p) => used.some((u) => u.pool === p) && !used.some((u) => u.pool === p && (u.kind === 'full' || u.kind === kind)));
+  return half ?? untouched[0] ?? all[all.length - 1];
 }
 
 export async function startMiniExam(size: number) {

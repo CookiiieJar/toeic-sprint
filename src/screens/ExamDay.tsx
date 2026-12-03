@@ -17,7 +17,7 @@ const TIMING = [
   ['Part 3–4', "Pendant chaque audio, lis déjà les 3 questions suivantes. Réponds dès que tu entends l'information, puis passe à la lecture du groupe suivant."],
   ['Part 5', '≈ 20 s par question, ~10 min au total. Identifie d\'abord la nature du mot attendu.'],
   ['Part 6', '≈ 2 min par texte, ~8 min. Les questions d\'insertion se jouent sur le lien avec la phrase précédente.'],
-  ['Part 7', '≈ 55 min pour 54 questions. Lis la question avant le texte. Ne reste jamais bloquée : coche une réponse et avance.'],
+  ['Part 7', '≈ 55 min pour 54 questions. Lis la question avant le texte. Ne bloque jamais sur une question : coche une réponse et avance.'],
   ['Fin', "Aucune pénalité : ne laisse aucune case vide. Garde 1 min pour remplir les questions restantes."],
 ];
 
@@ -34,7 +34,7 @@ export function ExamDay() {
     <>
       <Header title="Jour J" onBack={() => navigate('/')} />
       <Page>
-        <Notice tone="ok">Le travail est fait. Aujourd'hui, l'objectif est d'arriver reposée, concentrée et sereine. Pas d'entraînement épuisant : au maximum 10 minutes de flashcards pour te mettre en route.</Notice>
+        <Notice tone="ok">Le travail est fait. Aujourd'hui, l'objectif : du repos, de la concentration et de la sérénité. Pas d'entraînement épuisant : au maximum 10 minutes de flashcards pour te mettre en route.</Notice>
         <SectionTitle>Checklist</SectionTitle>
         <Card className="space-y-1">
           {CHECK.map((c, i) => (

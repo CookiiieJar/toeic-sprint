@@ -448,7 +448,7 @@ export function SessionPlayer({ id }: { id: string }) {
                       Valider
                     </Button>
                     <Button variant="soft" disabled={!pending[q.id]} onClick={() => validate(q.id, true)} aria-label="Valider en signalant une hésitation : la question sera reproposée même si la réponse est bonne">
-                      Pas sûre
+                      J'hésite
                     </Button>
                   </div>
                 )}

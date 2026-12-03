@@ -1,4 +1,5 @@
-import { Component, useEffect, type ReactNode } from 'react';
+import { Component, useEffect, useState, type ReactNode } from 'react';
+import { probeStorage } from './lib/db';
 import { useRoute, navigate } from './lib/router';
 import { useProfile, useBankVersion } from './lib/hooks';
 import { Icon, cx } from './components/ui';
@@ -66,7 +67,9 @@ export default function App() {
   const { path, params } = useRoute();
   const profile = useProfile();
   useBankVersion();
-  useEffect(() => { document.title = 'TOEIC Sprint'; }, []);
+  const [storageError, setStorageError] = useState<string | null>(null);
+  useEffect(() => { document.title = 'TOEIC Sprint'; probeStorage().then(setStorageError); }, []);
+  if (storageError) return <StorageUnavailable detail={storageError} />;
   if (!profile) return <div className="grid min-h-dvh place-items-center text-muted">Chargement…</div>;
   if (!profile.onboarded && !path.startsWith('/session')) return <Onboarding />;
 
@@ -93,5 +96,18 @@ export default function App() {
       {screen}
       {nav && <BottomNav path={path} />}
     </ErrorBoundary>
+  );
+}
+
+/** Stockage local indisponible : on l'explique au lieu de rester bloqué sur « Chargement… » */
+function StorageUnavailable({ detail }: { detail: string }) {
+  return (
+    <div className="mx-auto max-w-lg space-y-3 p-6">
+      <h1 className="text-xl font-bold">Stockage local indisponible</h1>
+      <p className="text-sm">L'application enregistre ta progression uniquement dans ton navigateur, et celui-ci refuse actuellement ce stockage. Causes fréquentes : navigation privée, cookies et données de sites bloqués, espace disque saturé.</p>
+      <p className="text-sm">Essaie d'ouvrir le lien dans une fenêtre normale, ou autorise les données de site pour cette adresse, puis recharge la page.</p>
+      <pre className="overflow-auto rounded-lg bg-surface-2 p-2 text-xs">{detail}</pre>
+      <button className="rounded-xl bg-primary px-4 py-2 font-semibold text-primary-ink" onClick={() => location.reload()}>Recharger</button>
+    </div>
   );
 }

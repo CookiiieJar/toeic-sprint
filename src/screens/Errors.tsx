@@ -60,7 +60,7 @@ export function Errors() {
             <Button variant="soft" disabled={!active.length} onClick={() => run(() => startErrors('hard'))}>Les plus difficiles</Button>
           </div>
         </div>
-        <p className="mt-2 text-xs text-muted">Une erreur est « maîtrisée » après trois réussites espacées (1 jour, 3 jours, puis plus) : c'est une maîtrise durable, pas un simple souvenir de la réponse. Les bonnes réponses validées avec « Pas sûre » arrivent aussi ici. À l'approche de l'examen, les intervalles sont raccourcis pour que tout repasse avant le jour J.</p>
+        <p className="mt-2 text-xs text-muted">Une erreur est « maîtrisée » après trois réussites espacées (1 jour, 3 jours, puis plus) : c'est une maîtrise durable, pas un simple souvenir de la réponse. Les bonnes réponses validées avec « J'hésite » arrivent aussi ici. À l'approche de l'examen, les intervalles sont raccourcis pour que tout repasse avant le jour J.</p>
 
         {reasons.length > 0 && (
           <>
@@ -138,7 +138,7 @@ function ErrorItem({ s, open, onToggle }: { s: QState; open: boolean; onToggle: 
           <ul className="space-y-1 text-sm">{q.options.map((o, i) => <li key={i}>{LETTERS[i]}. {o}</li>)}</ul>
           {e && (
             <Card className="!p-3">
-              <h4 className="m-0 mb-1 text-sm font-bold">Pourquoi je me suis trompée ?</h4>
+              <h4 className="m-0 mb-1 text-sm font-bold">Pourquoi cette erreur ?</h4>
               <p className="mb-2 mt-0 text-xs text-muted">Identifie la cause : c'est plus efficace que de mémoriser la réponse.</p>
               <div className="flex flex-wrap gap-1.5">
                 {Object.entries(REASONS).map(([k, l]) => <Chip key={k} active={reasons.includes(k)} onClick={() => toggleReason(k)} className="!text-xs">{l}</Chip>)}

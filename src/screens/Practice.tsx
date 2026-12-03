@@ -55,7 +55,7 @@ export function Practice() {
         <div className="grid gap-2">
           <ToolRow icon="book" title="Grammaire & vocabulaire" desc="13 fiches, exemples, pièges, mini-quiz" onClick={() => navigate('/grammar')} />
           <ToolRow icon="cards" title="Flashcards" desc={`${dueCards} carte(s) à revoir · répétition espacée`} onClick={() => navigate('/flashcards')} />
-          <ToolRow icon="calendar" title="Mon planning jusqu'au 28 novembre" desc="Programme adaptatif jour par jour" onClick={() => navigate('/plan')} />
+          <ToolRow icon="calendar" title="Mon planning" desc="Programme adapté à ta date d'examen, ton objectif et ton temps" onClick={() => navigate('/plan')} />
           {favs > 0 && <ToolRow icon="star" title="Mes favoris" desc={`${favs} question(s)`} onClick={() => run(() => startErrors('favorites'))} />}
         </div>
       </Page>
@@ -103,7 +103,7 @@ export function IntensiveSetup() {
 
         <SectionTitle>Options</SectionTitle>
         <Card className="divide-y divide-line !py-1">
-          <Toggle checked={hard} onChange={setHard} label="Difficulté élevée" desc="Priorité aux questions de niveau 800–900+" />
+          <Toggle checked={hard} onChange={setHard} label="Difficulté élevée" desc="Priorité aux questions les plus difficiles de la banque" />
           <Toggle checked={feedback} onChange={setFeedback} label="Correction immédiate" desc="Sinon, correction complète à la fin" />
           <Toggle checked={timer} onChange={setTimer} label="Chronomètre" desc={`Limite de ${minutes} min, la session se termine automatiquement`} />
           <Toggle checked={breaks} onChange={setBreaks} label="Pauses facultatives" desc="Une pause proposée toutes les ~25 min" />

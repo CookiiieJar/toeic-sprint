@@ -38,11 +38,13 @@ export function Stats() {
   if (!profile) return null;
   const totalSec = logs.reduce((s, l) => s + l.seconds, 0);
   const minutes = new Map(logs.map((l) => [l.day, l.seconds / 60]));
-  const calStart = addDays(profile.examDate, -17);
+  // 4 dernières semaines, prolongées jusqu'à l'examen s'il a lieu dans les 14 jours
+  const calEnd = profile.examDate && profile.examDate >= dayKey() && profile.examDate <= addDays(dayKey(), 14) ? profile.examDate : dayKey();
+  const calStart = addDays(dayKey(), -27);
   const today = dayKey();
   const badges = computeBadges({ attempts, sessions, logs, states });
   const mc = masteredCount(states);
-  const req = requiredRates(profile.targetMin);
+  const req = profile.targetMin !== undefined ? requiredRates(profile.targetMin) : null;
 
   return (
     <>
@@ -50,8 +52,8 @@ export function Stats() {
       <Page>
         {!attempts.length && <Notice>Aucune donnée pour l'instant. Termine une première session : toutes les statistiques se calculent à partir de tes vraies réponses.</Notice>}
         <div className="grid grid-cols-2 gap-2">
-          <Stat label="Précision Listening" value={<Pct v={d.sec.listening.total ? d.sec.listening.rate : null} />} sub={`${d.sec.listening.total} réponses · repère ${Math.round(req.listening * 100)} %`} />
-          <Stat label="Précision Reading" value={<Pct v={d.sec.reading.total ? d.sec.reading.rate : null} />} sub={`${d.sec.reading.total} réponses · repère ${Math.round(req.reading * 100)} %`} />
+          <Stat label="Précision Listening" value={<Pct v={d.sec.listening.total ? d.sec.listening.rate : null} />} sub={`${d.sec.listening.total} réponses${req ? ` · repère ${Math.round(req.listening * 100)} %` : ''}`} />
+          <Stat label="Précision Reading" value={<Pct v={d.sec.reading.total ? d.sec.reading.rate : null} />} sub={`${d.sec.reading.total} réponses${req ? ` · repère ${Math.round(req.reading * 100)} %` : ''}`} />
           <Stat label="Temps de révision cumulé" value={formatDuration(totalSec)} />
           <Stat label="Questions traitées" value={attempts.length} sub={`${accOf(attempts).correct} réussies`} />
           <Stat label="Questions maîtrisées" value={solidQuestions(states)} sub={`${mc.mastered} erreurs maîtrisées durablement`} />
@@ -97,7 +99,7 @@ export function Stats() {
         </Card>
 
         <SectionTitle>Historique des performances</SectionTitle>
-        <Card>{d.series.length ? <LineChart data={d.series} target={{ l: req.listening, r: req.reading }} /> : <p className="m-0 text-sm text-muted">—</p>}</Card>
+        <Card>{d.series.length ? <LineChart data={d.series} target={req ? { l: req.listening, r: req.reading } : undefined} /> : <p className="m-0 text-sm text-muted">—</p>}</Card>
 
         <SectionTitle>Réussite par partie</SectionTitle>
         <Card>
@@ -153,7 +155,7 @@ export function Stats() {
         </Card>
 
         <SectionTitle>Calendrier des jours étudiés</SectionTitle>
-        <Card><StudyCalendar days={daysRange(calStart, profile.examDate)} minutes={minutes} today={today} /></Card>
+        <Card><StudyCalendar days={daysRange(calStart, calEnd)} minutes={minutes} today={today} /></Card>
 
         <SectionTitle>Badges</SectionTitle>
         <div className="grid grid-cols-2 gap-2">

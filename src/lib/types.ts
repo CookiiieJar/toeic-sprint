@@ -233,17 +233,44 @@ export interface DayLog {
   cards: number;
 }
 
+/** Section prioritaire déclarée (absente = « je ne sais pas encore ») */
+export type StudyFocus = 'listening' | 'reading' | 'both';
+
+/** Résultat officiel déclaré par l'utilisateur (jamais calculé par l'application) */
+export interface OfficialResult {
+  date: string; // YYYY-MM-DD
+  total: number;
+  listening?: number;
+  reading?: number;
+  recordedAt: number;
+}
+
+/**
+ * Profil local (un seul par navigateur, clé `me`). Voir src/lib/profile.ts :
+ * valeurs par défaut vierges, migration versionnée (`profileVersion`) et validation.
+ */
 export interface Profile {
   id: 'me';
-  baseScore: number;
+  /** version du format du profil (absente = v1, profil mono-utilisateur d'origine) */
+  profileVersion?: number;
+  /** prénom ou pseudonyme (facultatif) */
+  name?: string;
+  /** dernier score TOEIC officiel déclaré sur 990 (absent = niveau inconnu) */
+  baseScore?: number;
   listeningPrev?: number;
   readingPrev?: number;
-  targetMin: number;
-  targetIdeal: number;
-  examDate: string; // YYYY-MM-DD
+  /** score objectif (absent = à définir plus tard) */
+  targetMin?: number;
+  /** objectif ambitieux facultatif (hérité de la v1) */
+  targetIdeal?: number;
+  /** date du prochain TOEIC YYYY-MM-DD (absente = pas encore de date) */
+  examDate?: string;
   dailyMinutes: number;
   weekendMinutes: number;
   dailyGoalQuestions: number;
+  focus?: StudyFocus;
+  /** résultats officiels déclarés après un examen */
+  results?: OfficialResult[];
   onboarded: boolean;
   diagnosticSessionId?: string;
   rate: number; // vitesse audio entraînement

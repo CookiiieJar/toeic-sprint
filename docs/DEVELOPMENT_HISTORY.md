@@ -43,6 +43,11 @@ Reconstitué à partir des commits Git et du contexte de la conversation de dév
 - Lecteur de session : une question traitée (validée en entraînement avec correction ; avec une réponse enregistrée en examen / sans correction) peut être repliée en un en-tête compact (numéro, statut, début de l'énoncé, chevron) et dépliée à tout moment. Commandes « Replier / Déplier les questions répondues » dans les unités de plusieurs questions.
 - Logique pure dans `src/lib/fold.ts` (+ `tests/fold.test.ts`, 59 tests). Vérification Chromium headless (390 px) : 31 contrôles, aucune erreur console.
 
+### Session 5 (3 décembre 2026) — application générique multi-utilisateur
+- Audit des valeurs codées en dur (profil par défaut 680/800/850/28-11, onboarding « Objectif 800+ », planning J-17 figé, messages 800/850, titres « jusqu'au 28 novembre », textes accordés au féminin).
+- Ajout de `src/lib/profile.ts` (défauts vierges, migration v1 → v2 versionnée, validation, statut d'examen, onboarding, résultat officiel), `src/components/ProfileForms.tsx`, nouvel onboarding en 6 étapes, accueil dynamique, planning réécrit par profil (`plan.ts`), page Profil dans Réglages, import vérifié avec aperçu et copie de sécurité, réinitialisations avec confirmation écrite, écran « stockage indisponible », métadonnées et avertissement ETS.
+- 76 tests ; parcours Chromium headless sur le build de production (28 contrôles : scénarios 1 à 12 de la demande).
+
 ## Décisions techniques importantes
 
 | Décision | Raison |
@@ -60,3 +65,6 @@ Reconstitué à partir des commits Git et du contexte de la conversation de dév
 | Questions refaites faiblement pondérées, estimation sur premières tentatives | mémoriser une réponse n'est pas maîtriser la compétence |
 | Repli des questions = état React non persisté | purement visuel : aucun risque pour les réponses, les tentatives ni le schéma Dexie |
 | Difficulté visée ≈ 72 % de réussite | assez difficile pour apprendre, sans décourager à J-13 |
+| Isolation par navigateur (IndexedDB local), pas de comptes | gratuit, sans backend ; chaque personne qui ouvre le lien a sa propre base |
+| Profil versionné (`profileVersion`) migré dans le code, sans `version(2)` Dexie | aucun index ne change ; évite qu'un ancien service worker en cache échoue sur une base plus récente |
+| Champs de profil facultatifs plutôt que valeurs par défaut | ne jamais inventer un score, un objectif ou une date |

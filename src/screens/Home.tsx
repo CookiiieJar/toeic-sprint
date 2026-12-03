@@ -3,8 +3,11 @@ import { useMemo, useState } from 'react';
 import { useAttempts, useLogs, useProfile, useSessions, useStates, run } from '../lib/hooks';
 import { accOf, dailySeries, masteredCount, recent, sections, streak } from '../lib/stats';
 import { computeMastery, firstExposures, priorities, readingPace, targetsFor, weakParts } from '../lib/mastery';
-import { buildPlan, todayPlan, type PlanTask } from '../lib/plan';
-import { dayKey, diffDays, formatDayFr, formatDuration } from '../lib/dates';
+import { buildPlan, planOverview, todayPlan, type PlanTask } from '../lib/plan';
+import { dayKey, formatDayFr, formatDuration } from '../lib/dates';
+import { examStatus, greeting, officialResultPatch, scoreGap } from '../lib/profile';
+import { saveProfile } from '../lib/sessions';
+import { OfficialResultForm } from '../components/ProfileForms';
 import { getBank } from '../lib/bank';
 import { estimateFromRates, requiredRates } from '../lib/scoring';
 import { encouragement } from '../lib/badges';
@@ -35,7 +38,8 @@ export async function launchTask(t: PlanTask) {
     case 'errors': return startErrors('due').catch(() => startErrors('all'));
     case 'flashcards': return navigate('/flashcards');
     case 'grammar': return navigate('/grammar');
-    case 'exam-full': return startExam('full', await nextExamPool());
+    case 'exam-full': return startExam('full', await nextExamPool('full'));
+    case 'exam-section': { const k = t.scope === 'reading' ? 'reading' : 'listening'; return startExam(k, await nextExamPool(k)); }
     case 'mini-exam': return startMiniExam(t.size ?? 30);
     case 'checklist': return navigate('/exam-day');
   }
@@ -48,6 +52,7 @@ export function Home() {
   const sessions = useSessions();
   const logs = useLogs();
   const [pick, setPick] = useState(false);
+  const [resultOpen, setResultOpen] = useState(false);
   const today = dayKey();
 
   const data = useMemo(() => {
@@ -65,13 +70,16 @@ export function Home() {
     const sec = sections(last);
     const est = sec.listening.total >= 40 && sec.reading.total >= 40 ? estimateFromRates(sec.listening.rate, sec.reading.rate, 'practice') : null;
     const series = dailySeries(attempts).slice(-10).map((d) => ({ label: formatDayFr(d.day, false), l: d.listening, r: d.reading }));
-    return { weak, plan, tp, todayLog, rec, est, series, sec, pace, mastery, err: masteredCount(states) };
+    const overview = profile ? planOverview(profile, today) : null;
+    return { weak, plan, tp, todayLog, rec, est, series, sec, pace, mastery, overview, err: masteredCount(states) };
   }, [attempts, states, sessions, logs, profile, today]);
 
   if (!profile) return null;
-  const j = diffDays(today, profile.examDate);
+  const ex = examStatus(profile, today);
+  const gap = scoreGap(profile);
+  const fresh = attempts.length === 0;
   const resume = [...sessions].reverse().find((s: Session) => s.status === 'active' || s.status === 'paused');
-  const req = requiredRates(profile.targetMin);
+  const req = profile.targetMin !== undefined ? requiredRates(profile.targetMin) : null;
   const tasks = data.tp?.tasks ?? [];
   const doneTasks = tasks.filter((t) => t.done).length;
   const nextTask = tasks.find((t) => !t.done && t.kind !== 'checklist');
@@ -82,28 +90,35 @@ export function Home() {
       <div className="safe-top flex items-center justify-between pt-2">
         <div>
           <p className="m-0 text-xs font-semibold uppercase tracking-wider text-muted">{formatDayFr(today)}</p>
-          <h1 className="m-0 text-2xl font-extrabold">TOEIC Sprint</h1>
+          <h1 className="m-0 text-2xl font-extrabold">{greeting(profile)} 👋</h1>
         </div>
-        <button onClick={() => navigate('/settings')} aria-label="Réglages" className="grid h-11 w-11 place-items-center rounded-full bg-surface">
+        <button onClick={() => navigate('/settings')} aria-label="Profil et réglages" className="grid h-11 w-11 place-items-center rounded-full bg-surface">
           <Icon name="settings" />
         </button>
       </div>
 
-      {/* Compte à rebours */}
+      {/* Échéance : compte à rebours seulement si une date à venir est définie */}
       <Card className="mt-4 overflow-hidden !bg-primary !text-primary-ink !border-0">
-        <div className="flex items-end justify-between">
-          <div>
-            <p className="m-0 text-sm opacity-90">{j > 0 ? 'Examen TOEIC dans' : j === 0 ? "C'est aujourd'hui !" : 'Examen passé'}</p>
-            <p className="m-0 text-5xl font-black tabular-nums">{j > 0 ? `J-${j}` : j === 0 ? 'Jour J' : '—'}</p>
-            <p className="m-0 text-sm opacity-90">{formatDayFr(profile.examDate)} {profile.examDate.slice(0, 4)}</p>
+        <div className="flex items-end justify-between gap-3">
+          <div className="min-w-0">
+            {ex.kind === 'upcoming' && <><p className="m-0 text-sm opacity-90">Examen TOEIC dans</p><p className="m-0 text-5xl font-black tabular-nums">J-{ex.days}</p><p className="m-0 text-sm opacity-90">{formatDayFr(ex.date)} {ex.date.slice(0, 4)}</p></>}
+            {ex.kind === 'today' && <><p className="m-0 text-sm opacity-90">C'est aujourd'hui !</p><p className="m-0 text-5xl font-black">Jour J</p></>}
+            {ex.kind === 'past' && <><p className="m-0 text-sm opacity-90">Ton TOEIC du {formatDayFr(ex.date, false)} est passé</p><p className="m-0 text-2xl font-black">Et ensuite ?</p></>}
+            {ex.kind === 'none' && <><p className="m-0 text-sm opacity-90">Pas encore de date d'examen</p><p className="m-0 text-2xl font-black">Révision libre</p><button className="mt-1 text-sm font-semibold underline" onClick={() => navigate('/settings')}>Ajouter une date</button></>}
           </div>
-          <div className="text-right text-sm">
+          <div className="shrink-0 text-right text-sm">
             <p className="m-0 opacity-90">Série</p>
             <p className="m-0 text-3xl font-black">🔥 {streak(logs)}</p>
             <p className="m-0 opacity-90">jour(s)</p>
           </div>
         </div>
-        {j === 0 && <Button variant="soft" className="mt-3" block onClick={() => navigate('/exam-day')}>Ma checklist du jour J</Button>}
+        {ex.kind === 'today' && <Button variant="soft" className="mt-3" block onClick={() => navigate('/exam-day')}>Ma checklist du jour J</Button>}
+        {ex.kind === 'past' && (
+          <div className="mt-3 grid grid-cols-2 gap-2">
+            <Button variant="soft" onClick={() => setResultOpen(true)}>Indiquer mon résultat</Button>
+            <Button variant="soft" onClick={() => navigate('/settings')}>Nouvelle date</Button>
+          </div>
+        )}
       </Card>
 
       {resume && (
@@ -119,7 +134,7 @@ export function Home() {
 
       {!profile.diagnosticSessionId && (
         <Notice className="mt-3">
-          <b>Commence par le diagnostic</b> (50 questions, ~40 min) : il identifie tes points faibles et adapte ton planning.
+          <b>{profile.baseScore === undefined ? 'Niveau inconnu ? Commence par le diagnostic' : 'Commence par le diagnostic'}</b> (50 questions, ~40 min) : il identifie tes points faibles et adapte ton planning. Il ne donne pas de score officiel.
           <Button size="sm" className="mt-2" onClick={() => run(startDiagnostic)}>Lancer le diagnostic</Button>
         </Notice>
       )}
@@ -131,23 +146,31 @@ export function Home() {
       </div>
 
       {/* Score */}
-      <SectionTitle>Objectif score</SectionTitle>
+      <SectionTitle action={<button className="text-sm font-semibold text-primary" onClick={() => navigate('/settings')}>Modifier</button>}>Mon objectif</SectionTitle>
       <Card>
-        <ScoreScale base={profile.baseScore} min={profile.targetMin} ideal={profile.targetIdeal} est={data.est?.total} />
-        <div className="mt-3 grid grid-cols-3 gap-2 text-center">
-          <div className="rounded-xl bg-surface-2 p-2"><div className="text-[11px] text-muted">Score officiel de référence</div><div className="text-lg font-bold">{profile.baseScore}</div></div>
-          <div className="rounded-xl bg-surface-2 p-2"><div className="text-[11px] text-muted">Objectif minimum</div><div className="text-lg font-bold">{profile.targetMin}</div></div>
-          <div className="rounded-xl bg-surface-2 p-2"><div className="text-[11px] text-muted">Objectif idéal</div><div className="text-lg font-bold">{profile.targetIdeal}+</div></div>
+        {(profile.baseScore !== undefined || profile.targetMin !== undefined || data.est) && <ScoreScale base={profile.baseScore} min={profile.targetMin} ideal={profile.targetIdeal} est={data.est?.total} />}
+        <div className="mt-1 grid grid-cols-3 gap-2 text-center">
+          <div className="rounded-xl bg-surface-2 p-2"><div className="text-[11px] text-muted">Dernier score officiel</div><div className="text-lg font-bold">{profile.baseScore ?? '—'}</div>{profile.baseScore === undefined && <div className="text-[11px] text-muted">inconnu</div>}</div>
+          <div className="rounded-xl bg-surface-2 p-2"><div className="text-[11px] text-muted">Objectif</div><div className="text-lg font-bold">{profile.targetMin ?? '—'}</div>{profile.targetMin === undefined && <div className="text-[11px] text-muted">à définir</div>}</div>
+          <div className="rounded-xl bg-surface-2 p-2"><div className="text-[11px] text-muted">Écart</div><div className="text-lg font-bold">{gap === undefined ? '—' : gap > 0 ? `+${gap}` : '✓'}</div><div className="text-[11px] text-muted">{gap === undefined ? 'score ou objectif manquant' : gap > 0 ? 'points à gagner' : 'objectif atteint'}</div></div>
         </div>
-        <p className="mt-3 text-xs text-muted">
+        <p className="mb-0 mt-3 text-xs text-muted">
           {data.est
             ? <>Estimation <b>indicative et non officielle</b> d'après tes 300 dernières questions vues pour la première fois : <b>{data.est.total.low}–{data.est.total.high}</b>. Elle ne prédit pas ton score réel.</>
-            : <>Pas encore d'estimation : il faut au moins 40 réponses en Listening et 40 en Reading.</>}
-          {' '}Repère pour {profile.targetMin} : ≈ {Math.round(req.listening * 100)} % en Listening et {Math.round(req.reading * 100)} % en Reading en conditions d'examen.
+            : <>Pas encore d'estimation d'entraînement : il faut au moins 40 réponses en Listening et 40 en Reading.</>}
+          {req && <>{' '}Repère pour {profile.targetMin} : ≈ {Math.round(req.listening * 100)} % en Listening et {Math.round(req.reading * 100)} % en Reading en conditions d'examen.</>}
         </p>
       </Card>
 
+      {fresh && (
+        <Card className="mt-3">
+          <h2 className="m-0 text-base font-bold">Bienvenue !</h2>
+          <p className="mb-0 mt-1 text-sm text-muted">Aucune session pour l'instant : tes statistiques, ton historique et tes points faibles apparaîtront ici dès tes premières réponses. Rien n'est simulé.</p>
+        </Card>
+      )}
+
       {/* Aujourd'hui */}
+      {!fresh && <>
       <SectionTitle>Aujourd'hui</SectionTitle>
       <div className="grid grid-cols-2 gap-2">
         <Stat label="Questions traitées" value={data.todayLog?.questions ?? 0} sub={<Progress value={(data.todayLog?.questions ?? 0) / profile.dailyGoalQuestions} className="mt-1.5" label="Objectif de questions du jour" />} />
@@ -155,8 +178,9 @@ export function Home() {
         <Stat label="Score moyen récent" value={<Pct v={data.rec.total ? data.rec.rate : null} />} sub={`${data.rec.total} dernières réponses`} />
         <Stat label="Erreurs à revoir" value={data.err.due} sub={`${data.err.mastered} maîtrisée(s) / ${data.err.errors}`} />
       </div>
-      <p className="mt-2 text-sm">{encouragement(data.rec.total ? data.rec.rate : null, data.rec.total)}</p>
+      <p className="mt-2 text-sm">{encouragement(data.rec.total ? data.rec.rate : null, data.rec.total, profile.targetMin)}</p>
       {data.err.due > 0 && <Button block variant="soft" className="mt-2" onClick={() => run(() => startErrors('due'))}>Revoir mes {data.err.due} erreurs du jour</Button>}
+      </>}
 
       {/* Programme du jour */}
       <SectionTitle action={<button className="text-sm font-semibold text-primary" onClick={() => navigate('/plan')}>Tout le planning</button>}>
@@ -167,10 +191,11 @@ export function Home() {
           <p className="m-0 text-xs font-semibold text-primary">{data.tp.phase}</p>
           <p className="m-0 mb-2 text-sm text-muted">{data.tp.focus}</p>
           {data.tp.note && <Notice tone="warn" className="mb-2">{data.tp.note}</Notice>}
+          {data.overview?.messages.map((m) => <p key={m} className="m-0 mb-2 rounded-lg bg-surface-2 p-2 text-xs text-muted">{m}</p>)}
           {tasks.map((t) => <TaskRow key={t.id} t={t} />)}
         </Card>
       ) : (
-        <Card><p className="m-0 text-sm text-muted">Le planning couvre la période des 17 jours avant l'examen ({formatDayFr(profile.examDate)}). Utilise les sessions libres en attendant.</p></Card>
+        <Card><p className="m-0 text-sm text-muted">Aucun programme pour aujourd'hui. Les sessions libres restent disponibles.</p></Card>
       )}
 
       {/* Priorités du moteur de maîtrise */}
@@ -203,8 +228,8 @@ export function Home() {
       {/* Évolution */}
       <SectionTitle action={<button className="text-sm font-semibold text-primary" onClick={() => navigate('/stats')}>Statistiques</button>}>Évolution Listening / Reading</SectionTitle>
       <Card>
-        {data.series.length >= 1 ? <LineChart data={data.series} target={{ l: req.listening, r: req.reading }} /> : <p className="m-0 text-sm text-muted">La courbe apparaîtra après ta première session.</p>}
-        {data.series.length >= 1 && <p className="mt-2 text-xs text-muted">Précision quotidienne à l'entraînement. Pointillés : repères pour {profile.targetMin}.</p>}
+        {data.series.length >= 1 ? <LineChart data={data.series} target={req ? { l: req.listening, r: req.reading } : undefined} /> : <p className="m-0 text-sm text-muted">La courbe apparaîtra après ta première session.</p>}
+        {data.series.length >= 1 && <p className="mt-2 text-xs text-muted">Précision quotidienne à l'entraînement (pas un score TOEIC).{req ? ` Pointillés : repères pour ${profile.targetMin}.` : ''}</p>}
       </Card>
 
       <Sheet open={pick} onClose={() => setPick(false)} title="Révision du jour">
@@ -218,6 +243,11 @@ export function Home() {
           ))}
         </div>
       </Sheet>
+      {ex.kind === 'past' && (
+        <Sheet open={resultOpen} onClose={() => setResultOpen(false)} title="Mon résultat officiel">
+          <OfficialResultForm date={ex.date} onCancel={() => setResultOpen(false)} onSave={async (r) => { await saveProfile(officialResultPatch(profile, { date: ex.date, ...r })); setResultOpen(false); }} />
+        </Sheet>
+      )}
     </Page>
   );
 }
@@ -235,17 +265,22 @@ export function TaskRow({ t, disabled }: { t: PlanTask; disabled?: boolean }) {
   );
 }
 
-function ScoreScale({ base, min, ideal, est }: { base: number; min: number; ideal: number; est?: { low: number; high: number } }) {
-  const lo = 550, hi = 990;
+function ScoreScale({ base, min, ideal, est }: { base?: number; min?: number; ideal?: number; est?: { low: number; high: number } }) {
+  const values = [base, min, ideal, est?.low, est?.high].filter((v): v is number => v !== undefined);
+  // échelle adaptée au profil (au moins 10–990 visible par tranche de 50)
+  const lo = Math.max(10, Math.floor((Math.min(...values) - 60) / 50) * 50);
+  const hi = 990;
   const pos = (v: number) => `${((Math.max(lo, Math.min(hi, v)) - lo) / (hi - lo)) * 100}%`;
+  const top = ideal !== undefined && min !== undefined && ideal > min ? ideal : min;
+  const marks = [base !== undefined && { v: base, l: 'Actuel' }, min !== undefined && { v: min, l: String(min) }, ideal !== undefined && min !== undefined && ideal > min && { v: ideal, l: String(ideal) }].filter(Boolean) as { v: number; l: string }[];
   return (
     <div className="pt-6 pb-5">
       <div className="relative h-3 rounded-full bg-surface-2">
-        <div className="absolute inset-y-0 rounded-full bg-primary-soft" style={{ left: pos(base), right: `calc(100% - ${pos(ideal)})` }} />
+        {base !== undefined && top !== undefined && top > base && <div className="absolute inset-y-0 rounded-full bg-primary-soft" style={{ left: pos(base), right: `calc(100% - ${pos(top)})` }} />}
         {est && (
           <div className="absolute -inset-y-1 rounded-full border-2 border-dashed border-primary" style={{ left: pos(est.low), width: `calc(${pos(est.high)} - ${pos(est.low)})`, background: 'repeating-linear-gradient(135deg, color-mix(in srgb, var(--primary) 25%, transparent) 0 4px, transparent 4px 8px)' }} title="Estimation indicative" />
         )}
-        {[{ v: base, l: 'Réf.' }, { v: min, l: String(min) }, { v: ideal, l: String(ideal) }].map((m) => (
+        {marks.map((m) => (
           <div key={m.l} className="absolute -top-6 -translate-x-1/2 text-[11px] font-semibold text-muted" style={{ left: pos(m.v) }}>
             {m.l}
             <div className="mx-auto mt-0.5 h-[34px] w-0.5 bg-ink/50" />

@@ -18,7 +18,7 @@ export default defineConfig({
       manifest: {
         name: 'TOEIC Sprint',
         short_name: 'TOEIC Sprint',
-        description: 'Révision intensive TOEIC Listening & Reading — hors ligne et gratuite',
+        description: 'Préparation au TOEIC Listening & Reading — gratuite, sans compte, hors ligne. Outil indépendant, non affilié à ETS.',
         lang: 'fr',
         theme_color: '#4f46e5',
         background_color: '#0b1020',

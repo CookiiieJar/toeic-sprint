@@ -96,8 +96,9 @@ export interface MasteryOptions {
   target?: { listening: number; reading: number };
 }
 
-/** Réussite à viser par section pour un score cible : repère de la courbe indicative + 4 points de marge */
-export function targetsFor(targetScore: number): { listening: number; reading: number } {
+/** Réussite à viser par section pour un score cible : repère de la courbe indicative + 4 points de marge (88 % sans objectif) */
+export function targetsFor(targetScore?: number): { listening: number; reading: number } {
+  if (targetScore === undefined) return { listening: 0.88, reading: 0.88 };
   const r = requiredRates(targetScore);
   return { listening: Math.min(0.95, r.listening + 0.04), reading: Math.min(0.95, r.reading + 0.04) };
 }

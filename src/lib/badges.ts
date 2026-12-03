@@ -1,5 +1,6 @@
 import type { Attempt, DayLog, QState, Session } from './types';
 import { bestStreak } from './stats';
+import { requiredRates } from './scoring';
 
 export interface Badge {
   id: string;
@@ -34,11 +35,16 @@ export function computeBadges(d: { attempts: Attempt[]; sessions: Session[]; log
   ];
 }
 
-/** Message d'encouragement adapté (honnête, sans exagération) */
-export function encouragement(rate: number | null, total: number): string {
+/**
+ * Message d'encouragement adapté (honnête, sans exagération). Les repères dépendent de l'objectif
+ * de l'utilisateur ; sans objectif, aucun score n'est cité.
+ */
+export function encouragement(rate: number | null, total: number, target?: number): string {
   if (rate === null || total < 5) return 'Chaque question compte : commence par une session courte.';
-  if (rate >= 0.88) return 'Excellent niveau de précision : tu es dans la zone visée pour 850+. Garde ce rythme en conditions chronométrées.';
-  if (rate >= 0.8) return 'Très bon travail : tu es proche du niveau requis pour 800. Les erreurs restantes sont ta meilleure source de points.';
-  if (rate >= 0.68) return 'Progression solide. Concentre-toi sur tes 3 faiblesses : c\'est là que se trouvent les points les plus faciles à gagner.';
+  const need = target !== undefined ? (requiredRates(target).listening + requiredRates(target).reading) / 2 : undefined;
+  if (need !== undefined && rate >= need + 0.05) return `Précision au-dessus du repère pour ${target} à l'entraînement. Vérifie-la en conditions chronométrées (examen blanc).`;
+  if (need !== undefined && rate >= need - 0.03) return `Tu es proche du repère pour ${target}. Les erreurs restantes sont ta meilleure source de points.`;
+  if (rate >= 0.8) return 'Très bonne précision. Les erreurs restantes sont ta meilleure source de points.';
+  if (rate >= 0.65) return 'Progression solide. Concentre-toi sur tes priorités : c\'est là que se trouvent les points les plus faciles à gagner.';
   return 'Les débuts sont exigeants, c\'est normal. Relis bien les corrections et refais tes erreurs demain : c\'est ce qui fait progresser le plus vite.';
 }
